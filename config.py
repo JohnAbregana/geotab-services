@@ -1,0 +1,14 @@
+# How often the table reprints. 0 means print once and exit.
+REFRESH_SECONDS = 60
+
+# A Geotab reading older than this is ignored and the phone is used instead.
+GEOTAB_MAX_AGE_MINUTES = 5
+
+# A phone reading older than this is shown as "no recent fix".
+PHONE_MAX_AGE_MINUTES = 15
+
+# Where a stop has no outline, a driver this close to its map point is "near stop".
+NEAR_STOP_MILES = 0.5
+
+# Seconds to wait for Geotab or Trinium before giving up.
+REQUEST_TIMEOUT_SECONDS = 60
