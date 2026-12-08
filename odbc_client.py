@@ -21,8 +21,15 @@ def odbc_query(sql):
 
     data = response.json()
 
-    # Column names come back in mixed case, so make them all uppercase.
-    return [{column.upper(): value for column, value in row.items()} for row in data.get("data") or []]
+    # Column names come back in mixed case, so make them all lowercase.
+    rows = []
+    for row in data.get("data") or []:
+        lowercase_row = {}
+        for column, value in row.items():
+            lowercase_row[column.lower()] = value
+        rows.append(lowercase_row)
+
+    return rows
 
 
 if __name__ == "__main__":
