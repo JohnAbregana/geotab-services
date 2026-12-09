@@ -16,3 +16,6 @@ REQUEST_TIMEOUT_SECONDS = 60
 # Driver codes that are not a person on the road: DARRIN is a placeholder for
 # company yard moves, TEST and TD2 are Trinium test accounts.
 EXCLUDED_DRIVER_CODES = ("DARRIN", "TEST", "TD2")
+
+# A truck tracker silent for longer than this is treated as out of service.
+TRACKER_MAX_SILENCE_DAYS = 7
