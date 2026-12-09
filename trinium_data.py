@@ -16,11 +16,9 @@ def _text_to_number(text):
 
 def get_driver_legs():
     """Each driver's undelivered legs, as Trinium's dispatch screen holds them.
-
-    priority 2 = picked up, on the way to delivery
-    priority 3 = assigned, not picked up yet
-    priority 1 = queued behind another leg
-    """
+        priority 2 = picked up, on the way to delivery
+        priority 3 = assigned, not picked up yet
+        priority 1 = queued behind another leg"""
     legs = odbc_query("""
         SELECT UPPER(RTRIM(s.dds_sup_code)) AS driver_code,
                s.dds_dsp_seq                AS leg_id,
