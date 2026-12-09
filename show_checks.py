@@ -1,9 +1,12 @@
 from checks import check_moving, check_position
+from config import COMPARE_MAX_AGE_MINUTES
 
 CHECKS = {
     "position": check_position,
     "moving": check_moving,
 }
+
+VERDICTS = ("agree", "differ", "geotab only", "trinium only", "neither")
 
 
 def build_driver_checks(now, links, truck_positions, mc2_tablet_positions):
@@ -25,3 +28,105 @@ def build_driver_checks(now, links, truck_positions, mc2_tablet_positions):
             "checks": checks,
         }
     return drivers
+
+
+def summarize_checks(drivers):
+    """For each check: how many drivers got each verdict, as a count and a percent of all drivers,
+    and what percent of the compared drivers agreed."""
+    summary = {}
+    for check_name in CHECKS:
+        counts = {}
+        for driver in drivers.values():
+            verdict = driver["checks"][check_name]["verdict"]
+            counts[verdict] = counts.get(verdict, 0) + 1
+
+        verdicts = {}
+        for verdict, count in counts.items():
+            verdicts[verdict] = {"count": count, "percent": round(100 * count / len(drivers), 1)}
+
+        compared = counts.get("agree", 0) + counts.get("differ", 0)
+        agree_percent = None
+        if compared > 0:
+            agree_percent = round(100 * counts.get("agree", 0) / compared, 1)
+
+        summary[check_name] = {
+            "drivers": len(drivers),
+            "compared": compared,
+            "agree_percent_of_compared": agree_percent,
+            "verdicts": verdicts,
+        }
+    return summary
+
+
+def to_records(now, drivers):
+    """Flatten the checks into one record per driver per check, ready to save as JSON or load into a table."""
+    records = []
+    for driver_code, driver in drivers.items():
+        for check_name, check in driver["checks"].items():
+            records.append({
+                "checked_at": now.isoformat(),
+                "driver_code": driver_code,
+                "check": check_name,
+                "device_id": driver["device_id"],
+                "verdict": check["verdict"],
+                "detail": check["detail"],
+            })
+    return records
+
+
+def print_summary(summary):
+    """Print one line per verdict with each check's count and percent of all drivers, then the agreement rate."""
+    header = f"{'':<20}"
+    for check_name in summary:
+        header += f"{check_name.upper():<18}"
+    print(header)
+
+    for verdict in VERDICTS:
+        line = f"{verdict:<20}"
+        for check in summary.values():
+            entry = check["verdicts"].get(verdict, {"count": 0, "percent": 0.0})
+            cell = f"{entry['count']} ({entry['percent']}%)"
+            line += f"{cell:<18}"
+        print(line)
+
+    line = f"{'compared':<20}"
+    for check in summary.values():
+        cell = f"{check['compared']} of {check['drivers']}"
+        line += f"{cell:<18}"
+    print(line)
+
+    line = f"{'agreed, of compared':<20}"
+    for check in summary.values():
+        if check["agree_percent_of_compared"] is None:
+            cell = "-"
+        else:
+            cell = f"{check['agree_percent_of_compared']}%"
+        line += f"{cell:<18}"
+    print(line)
+
+
+def print_checks(drivers):
+    """Print one line per driver: the linked truck, then each check's verdict and detail.
+    Drivers whose every check is "neither" are counted, not listed."""
+    header = f"{'DRIVER':<12}{'TRUCK':<10}"
+    for check_name in CHECKS:
+        header += f"{check_name.upper():<14}{'DETAIL':<34}"
+    print(header)
+
+    hidden = 0
+    for driver_code, driver in drivers.items():
+        has_a_reading = False
+        for check in driver["checks"].values():
+            if check["verdict"] != "neither":
+                has_a_reading = True
+        if not has_a_reading:
+            hidden += 1
+            continue
+
+        line = f"{driver_code:<12}{driver['device_id'] or '-':<10}"
+        for check_name in CHECKS:
+            check = driver["checks"][check_name]
+            line += f"{check['verdict']:<14}{check['detail']:<34}"
+        print(line)
+
+    print(f"{hidden} drivers not listed: no reading under {COMPARE_MAX_AGE_MINUTES} minutes old from either source")
