@@ -2,10 +2,10 @@ import bisect
 import json
 from datetime import date, timedelta
 
+from config import LINKS_FILE
 from geo_math import distance_miles
 
-LINKS_FILE = "private/truck_links.json"
-
+# Checked against live data. Changing one means running the checks again.
 HIT_FEET = 500
 MIN_MOVING_PINGS = 8
 MIN_SHARE_OF_PINGS = 0.7

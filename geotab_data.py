@@ -1,10 +1,13 @@
 from datetime import datetime, timedelta, timezone
 
-from config import TRACKER_MAX_SILENCE_DAYS
 from geotab_client import geotab_call
 
 KMH_TO_MPH = 0.621371
 GEOTAB_MAX_ROWS = 50000
+
+# A truck tracker silent for longer than this is treated as out of service.
+# Checked against live data. Changing it means running the checks again.
+TRACKER_MAX_SILENCE_DAYS = 7
 
 
 def get_truck_positions():

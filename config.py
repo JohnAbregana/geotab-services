@@ -17,5 +17,11 @@ REQUEST_TIMEOUT_SECONDS = 60
 # company yard moves, TEST and TD2 are Trinium test accounts.
 EXCLUDED_DRIVER_CODES = ("DARRIN", "TEST", "TD2")
 
-# A truck tracker silent for longer than this is treated as out of service.
-TRACKER_MAX_SILENCE_DAYS = 7
+# Where learned driver-to-truck links are saved.
+LINKS_FILE = "private/truck_links.json"
+
+# Geotab and MC2 tablet positions are compared only when both are this recent.
+COMPARE_MAX_AGE_MINUTES = 2
+
+# Positions this close to each other agree.
+AGREE_MILES = 1
