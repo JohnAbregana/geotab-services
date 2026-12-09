@@ -17,5 +17,5 @@ REQUEST_TIMEOUT_SECONDS = 60
 # company yard moves, TEST and TD2 are Trinium test accounts.
 EXCLUDED_DRIVER_CODES = ("DARRIN", "TEST", "TD2")
 
-# A truck tracker silent for longer than this is treated as out of service.
+# How many days a truck is listed as inactive after being idle before being untracked
 TRACKER_MAX_SILENCE_DAYS = 7
