@@ -12,3 +12,7 @@ NEAR_STOP_MILES = 0.5
 
 # Seconds to wait for Geotab or Trinium before giving up.
 REQUEST_TIMEOUT_SECONDS = 60
+
+# Driver codes that are not a person on the road: DARRIN is a placeholder for
+# company yard moves, TEST and TD2 are Trinium test accounts.
+EXCLUDED_DRIVER_CODES = ("DARRIN", "TEST", "TD2")
