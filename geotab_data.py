@@ -6,7 +6,6 @@ from geotab_client import geotab_call
 KMH_TO_MPH = 0.621371
 GEOTAB_MAX_ROWS = 50000
 
-
 def get_truck_positions():
     """Latest position of every truck whose tracker is in service, keyed by Geotab device id."""
     statuses = geotab_call("Get", {"typeName": "DeviceStatusInfo"})
