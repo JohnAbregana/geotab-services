@@ -4,6 +4,7 @@ from config import TRACKER_MAX_SILENCE_DAYS
 from geotab_client import geotab_call
 
 KMH_TO_MPH = 0.621371
+GEOTAB_MAX_ROWS = 50000
 
 
 def get_truck_positions():
@@ -28,15 +29,20 @@ def get_truck_positions():
 
 
 def get_truck_tracks(minutes):
-    """Every position each truck logged in the last `minutes`, keyed by device id, oldest first.
-
-    Geotab returns at most 50,000 points per request. One hour is about 31,000.
-    """
+    """Every position each truck logged in the last `minutes`, keyed by device id, oldest first."""
     since = datetime.now(timezone.utc) - timedelta(minutes=minutes)
     records = geotab_call("Get", {
         "typeName": "LogRecord",
         "search": {"fromDate": since.strftime("%Y-%m-%dT%H:%M:%SZ")},
     })
+
+    # Geotab returns at most 50,000 rows. Past that it keeps the oldest
+    # and drops the newest without an error. A busy hour is about 39,000.
+    if len(records) >= GEOTAB_MAX_ROWS:
+        raise RuntimeError(
+            f"Geotab returned {len(records)} truck points, which is its limit, "
+            f"so the newest ones are missing. Ask for fewer than {minutes} minutes."
+        )
 
     tracks = {}
     for record in records:

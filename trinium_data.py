@@ -1,8 +1,11 @@
 import json
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 from config import EXCLUDED_DRIVER_CODES
 from odbc_client import odbc_query
+
+# Trinium stores tablet speed in metres per second.
+MPS_TO_MPH = 2.23694
 
 
 # Trinium stores coordinates and speed as text. Some are blank, and 44 geofence
@@ -66,14 +69,14 @@ def get_stop_locations():
     return stops
 
 
-def get_phone_positions():
-    """Newest phone position per driver today, keyed by driver code."""
+def get_mc2_tablet_positions():
+    """Newest MC2 tablet position per driver today, keyed by driver code."""
     rows = odbc_query("""
         SELECT UPPER(RTRIM(g.gps_sup_code)) AS driver_code,
                g.gps_latitude               AS lat,
                g.gps_longitude              AS lon,
                g.gps_speed                  AS speed,
-               g.gps_date_time_dtz          AS phone_time
+               g.gps_date_time_dtz          AS mc2_tablet_time
         FROM PUB.gpsdata g
         JOIN (SELECT gps_sup_code AS code, MAX(gps_date_time_dtz) AS newest
               FROM PUB.gpsdata
@@ -87,18 +90,56 @@ def get_phone_positions():
     for row in rows:
         lat = _text_to_number(row["lat"])
         lon = _text_to_number(row["lon"])
-        phone_time = datetime.fromisoformat(row["phone_time"])
+        mc2_tablet_time = datetime.fromisoformat(row["mc2_tablet_time"])
 
-        # Some phones send a blank or 0,0 position, or a clock set to 1970.
-        if not lat or not lon or phone_time.year < 2020:
+        # Some tablets send a blank or 0,0 position, or a clock set to 1970.
+        if not lat or not lon or mc2_tablet_time.year < 2020:
             continue
 
         driver_code = row["driver_code"]
-        if driver_code not in positions or phone_time > positions[driver_code]["time"]:
+        if driver_code not in positions or mc2_tablet_time > positions[driver_code]["time"]:
             positions[driver_code] = {
                 "lat": lat,
                 "lon": lon,
-                "speed": _text_to_number(row["speed"]) or 0.0,
-                "time": phone_time,
+                "speed_mph": (_text_to_number(row["speed"]) or 0.0) * MPS_TO_MPH,
+                "time": mc2_tablet_time,
             }
     return positions
+
+
+def get_mc2_tablet_tracks(minutes):
+    """Every MC2 tablet position each driver sent in the last `minutes`, keyed by driver code, oldest first."""
+    since = datetime.now(timezone.utc) - timedelta(minutes=minutes)
+    rows = odbc_query(f"""
+        SELECT UPPER(RTRIM(gps_sup_code)) AS driver_code,
+               gps_latitude               AS lat,
+               gps_longitude              AS lon,
+               gps_speed                  AS speed,
+               gps_date_time_dtz          AS mc2_tablet_time
+        FROM PUB.gpsdata
+        WHERE gps_date >= CURDATE() - 1
+          AND gps_date_time_dtz >= '{since.strftime("%Y-%m-%d %H:%M:%S.000+00:00")}'
+    """)
+
+    tracks = {}
+    for row in rows:
+        driver_code = row["driver_code"]
+        lat = _text_to_number(row["lat"])
+        lon = _text_to_number(row["lon"])
+
+        # Some tablets send a blank or 0,0 position.
+        if not lat or not lon or driver_code in EXCLUDED_DRIVER_CODES:
+            continue
+
+        if driver_code not in tracks:
+            tracks[driver_code] = []
+        tracks[driver_code].append({
+            "time": datetime.fromisoformat(row["mc2_tablet_time"]),
+            "lat": lat,
+            "lon": lon,
+            "speed_mph": (_text_to_number(row["speed"]) or 0.0) * MPS_TO_MPH,
+        })
+
+    for pings in tracks.values():
+        pings.sort(key=lambda ping: ping["time"])
+    return tracks
