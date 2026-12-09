@@ -1,13 +1,13 @@
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from checks import check_position
+from checks import check_moving, check_position
 
 NOW = datetime(2026, 12, 9, 15, 0, tzinfo=timezone.utc)
 
 
-def position(minutes_old, lat=41.80, lon=-87.70):
-    return {"lat": lat, "lon": lon, "time": NOW - timedelta(minutes=minutes_old)}
+def position(minutes_old, lat=41.80, lon=-87.70, speed_mph=0):
+    return {"lat": lat, "lon": lon, "speed_mph": speed_mph, "time": NOW - timedelta(minutes=minutes_old)}
 
 
 class TestCheckPosition(unittest.TestCase):
@@ -43,6 +43,39 @@ class TestCheckPosition(unittest.TestCase):
         result = check_position(NOW, truck, tablet)
         self.assertIs(result["geotab"], truck)
         self.assertIs(result["trinium"], tablet)
+
+
+class TestCheckMoving(unittest.TestCase):
+
+    def test_both_moving_agree(self):
+        result = check_moving(NOW, position(1, speed_mph=45), position(1, speed_mph=40))
+        self.assertEqual(result["verdict"], "agree")
+        self.assertEqual(result["geotab"], True)
+        self.assertEqual(result["trinium"], True)
+        self.assertEqual(result["detail"], "truck 45 mph, tablet 40 mph")
+
+    def test_both_stopped_agree(self):
+        result = check_moving(NOW, position(1, speed_mph=0), position(1, speed_mph=2))
+        self.assertEqual(result["verdict"], "agree")
+        self.assertEqual(result["geotab"], False)
+
+    def test_truck_moving_tablet_stopped_differ(self):
+        result = check_moving(NOW, position(1, speed_mph=30), position(1, speed_mph=0))
+        self.assertEqual(result["verdict"], "differ")
+
+    def test_old_tablet_reading_is_geotab_only(self):
+        result = check_moving(NOW, position(1, speed_mph=30), position(10, speed_mph=30))
+        self.assertEqual(result["verdict"], "geotab only")
+        self.assertIsNone(result["trinium"])
+
+    def test_no_linked_truck_is_trinium_only(self):
+        result = check_moving(NOW, None, position(1, speed_mph=30))
+        self.assertEqual(result["verdict"], "trinium only")
+        self.assertIsNone(result["geotab"])
+
+    def test_both_missing_is_neither(self):
+        result = check_moving(NOW, None, None)
+        self.assertEqual(result["verdict"], "neither")
 
 
 if __name__ == "__main__":
