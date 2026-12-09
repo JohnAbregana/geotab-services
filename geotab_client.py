@@ -31,7 +31,7 @@ def geotab_authenticate():
     if "error" in data:
         raise RuntimeError(f"Geotab login failed: {data['error'].get('message')}")
 
-    """'path' is the hostname holding this database, or 'ThisServer' for the login one."""
+    # "path" is the hostname holding this database, or "ThisServer" for the login one.
     server_hostname = data["result"].get("path")
     if server_hostname and server_hostname != "ThisServer":
         _session["url"] = f"https://{server_hostname}/apiv1"
@@ -57,16 +57,10 @@ def geotab_call(method, params=None):
 
 def geotab_multi_call(calls):
     """Send many calls in one request. Returns one result per call, in the same order.
-
-    calls is a list of (method, params) pairs, e.g. [("Get", {"typeName": "Device"})].
-    """
+    Calls are a list of (method, params) pairs, e.g. [("Get", {"typeName": "Device"})]."""
     batch = [{"method": method, "params": params} for method, params in calls]
     return geotab_call("ExecuteMultiCall", {"calls": batch})
 
 
-
 if __name__ == "__main__":
     print(len(geotab_authenticate()))
-    
-# data_credentials = geotab_authenticate()
-# print(len(data_credentials))
