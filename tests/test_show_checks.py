@@ -1,8 +1,18 @@
 import json
+import os
+import tempfile
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
-from show_checks import CHECKS, build_driver_checks, summarize_checks, to_records, to_snapshot
+from show_checks import (
+    CHECKS,
+    build_driver_checks,
+    save_records,
+    save_snapshot,
+    summarize_checks,
+    to_records,
+    to_snapshot,
+)
 
 NOW = datetime(2026, 12, 9, 15, 0, tzinfo=timezone.utc)
 
@@ -145,6 +155,43 @@ class TestToSnapshot(unittest.TestCase):
     def test_whole_snapshot_saves_as_json(self):
         snapshot = self.snapshot([leg("DRIVER1", 100, 2)])
         self.assertEqual(json.loads(json.dumps(snapshot)), snapshot)
+
+
+class TestSaveFiles(unittest.TestCase):
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.folder = os.path.join(self.temporary.name, "reports")
+
+    def tearDown(self):
+        self.temporary.cleanup()
+
+    def read_lines(self, file_name):
+        with open(os.path.join(self.folder, "checks", file_name)) as file:
+            return [json.loads(line) for line in file]
+
+    def test_saved_snapshot_reads_back_the_same(self):
+        save_snapshot({"checked_at": "now", "drivers": []}, self.folder)
+        with open(os.path.join(self.folder, "checks_latest.json")) as file:
+            self.assertEqual(json.load(file), {"checked_at": "now", "drivers": []})
+
+    def test_second_snapshot_replaces_the_first(self):
+        save_snapshot({"round": 1}, self.folder)
+        save_snapshot({"round": 2}, self.folder)
+        with open(os.path.join(self.folder, "checks_latest.json")) as file:
+            self.assertEqual(json.load(file), {"round": 2})
+        self.assertEqual(os.listdir(self.folder), ["checks_latest.json"])
+
+    def test_records_from_two_rounds_share_the_days_file(self):
+        save_records([{"round": 1}, {"round": 1}], date(2026, 12, 9), self.folder)
+        save_records([{"round": 2}], date(2026, 12, 9), self.folder)
+        self.assertEqual(self.read_lines("2026-12-09.jsonl"), [{"round": 1}, {"round": 1}, {"round": 2}])
+
+    def test_another_day_goes_to_another_file(self):
+        save_records([{"round": 1}], date(2026, 12, 9), self.folder)
+        save_records([{"round": 2}], date(2026, 12, 10), self.folder)
+        self.assertEqual(self.read_lines("2026-12-09.jsonl"), [{"round": 1}])
+        self.assertEqual(self.read_lines("2026-12-10.jsonl"), [{"round": 2}])
 
 
 if __name__ == "__main__":

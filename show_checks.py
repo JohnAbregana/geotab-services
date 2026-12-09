@@ -1,5 +1,8 @@
+import json
+import os
+
 from checks import check_moving, check_position
-from config import COMPARE_MAX_AGE_MINUTES
+from config import COMPARE_MAX_AGE_MINUTES, REPORTS_FOLDER
 
 CHECKS = {
     "position": check_position,
@@ -137,6 +140,30 @@ def to_snapshot(now, drivers, summary, legs):
         "summary": summary,
         "drivers": driver_records,
     }
+
+
+def save_snapshot(snapshot, folder=REPORTS_FOLDER):
+    """Write the snapshot to checks_latest.json in the reports folder, replacing the previous one."""
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, "checks_latest.json")
+    unfinished_path = path + ".tmp"
+
+    with open(unfinished_path, "w") as file:
+        json.dump(snapshot, file, indent=2)
+
+    # The finished file takes the old one's place in one step, so a reader never opens half a file.
+    os.replace(unfinished_path, path)
+
+
+def save_records(records, day, folder=REPORTS_FOLDER):
+    """Add the records to that day's file in reports/checks, one JSON record per line."""
+    day_folder = os.path.join(folder, "checks")
+    os.makedirs(day_folder, exist_ok=True)
+    path = os.path.join(day_folder, f"{day.isoformat()}.jsonl")
+
+    with open(path, "a") as file:
+        for record in records:
+            file.write(json.dumps(record) + "\n")
 
 
 def print_summary(summary):

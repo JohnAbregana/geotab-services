@@ -22,6 +22,9 @@ TRACKER_MAX_SILENCE_DAYS = 7
 # Where learned driver-to-truck links are saved.
 LINKS_FILE = "private/truck_links.json"
 
+# Folder where reports are filed into but ignored
+REPORTS_FOLDER = "reports"
+
 # Geotab and MC2 tablet positions are compared only when both are this recent.
 COMPARE_MAX_AGE_MINUTES = 2
 
