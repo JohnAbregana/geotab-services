@@ -1,14 +1,5 @@
-# How often the table reprints. 0 means print once and exit.
+# How often the checks run again. 0 means run once and exit.
 REFRESH_SECONDS = 60
-
-# A Geotab reading older than this is ignored and the MC2 tablet is used instead.
-GEOTAB_MAX_AGE_MINUTES = 5
-
-# An MC2 tablet reading older than this is shown as "no recent fix".
-MC2_TABLET_MAX_AGE_MINUTES = 15
-
-# Where a stop has no outline, a driver this close to its map point is "near stop".
-NEAR_STOP_MILES = 0.5
 
 # Seconds to wait for Geotab or Trinium before giving up.
 REQUEST_TIMEOUT_SECONDS = 60

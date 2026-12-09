@@ -1,8 +1,17 @@
 import json
 import os
+import time
+from datetime import datetime, timedelta, timezone
 
 from checks import check_moving, check_position
-from config import COMPARE_MAX_AGE_MINUTES, REPORTS_FOLDER
+from config import COMPARE_MAX_AGE_MINUTES, REFRESH_SECONDS, REPORTS_FOLDER
+from geotab_data import get_truck_positions, get_truck_tracks
+from trinium_data import get_driver_legs, get_mc2_tablet_positions, get_mc2_tablet_tracks
+from truck_links import learn_truck_links, load_truck_links, save_truck_links
+
+# Links are learned from this many minutes of driving, and learned again when they are this old.
+# Checked against live data: one hour of truck points fits under Geotab's row limit.
+LEARN_WINDOW_MINUTES = 60
 
 CHECKS = {
     "position": check_position,
@@ -222,3 +231,53 @@ def print_checks(drivers):
         print(line)
 
     print(f"{hidden} drivers not listed: no reading under {COMPARE_MAX_AGE_MINUTES} minutes old from either source")
+
+
+def refresh_links(today):
+    """Learn links from the last hour, add them to the saved file, and return every saved link still in date."""
+    mc2_tablet_tracks = get_mc2_tablet_tracks(LEARN_WINDOW_MINUTES)
+    truck_tracks = get_truck_tracks(LEARN_WINDOW_MINUTES)
+    learned_links = learn_truck_links(mc2_tablet_tracks, truck_tracks)
+
+    save_truck_links(learned_links, today)
+    return load_truck_links(today)
+
+
+def run_one_round(now, links):
+    """Fetch both sources, run the checks, save both report files and print the summary."""
+    truck_positions = get_truck_positions()
+    mc2_tablet_positions = get_mc2_tablet_positions()
+    legs = get_driver_legs()
+
+    drivers = build_driver_checks(now, links, truck_positions, mc2_tablet_positions)
+    summary = summarize_checks(drivers)
+
+    save_snapshot(to_snapshot(now, drivers, summary, legs))
+    save_records(to_records(now, drivers), now.astimezone().date())
+
+    print(f"\n{now.astimezone():%H:%M:%S}  {len(links)} links")
+    print_summary(summary)
+
+
+def main():
+    links = {}
+    links_learned_at = None
+
+    while True:
+        now = datetime.now(timezone.utc)
+        try:
+            links_are_old = links_learned_at is None or now - links_learned_at > timedelta(minutes=LEARN_WINDOW_MINUTES)
+            if links_are_old:
+                links = refresh_links(now.astimezone().date())
+                links_learned_at = now
+            run_one_round(now, links)
+        except Exception as error:
+            print(f"{now.astimezone():%H:%M:%S}  round skipped: {error}")
+
+        if REFRESH_SECONDS == 0:
+            break
+        time.sleep(REFRESH_SECONDS)
+
+
+if __name__ == "__main__":
+    main()

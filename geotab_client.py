@@ -55,12 +55,5 @@ def geotab_call(method, params=None):
     return data["result"]
 
 
-def geotab_multi_call(calls):
-    """Send many calls in one request. Returns one result per call, in the same order.
-    Calls are a list of (method, params) pairs, e.g. [("Get", {"typeName": "Device"})]."""
-    batch = [{"method": method, "params": params} for method, params in calls]
-    return geotab_call("ExecuteMultiCall", {"calls": batch})
-
-
 if __name__ == "__main__":
     print(len(geotab_authenticate()))
