@@ -25,6 +25,8 @@ def build_driver_checks(now, links, truck_positions, mc2_tablet_positions):
 
         drivers[driver_code] = {
             "device_id": device_id,
+            "truck_position": truck_position,
+            "mc2_tablet_position": mc2_tablet_position,
             "checks": checks,
         }
     return drivers
@@ -72,6 +74,69 @@ def to_records(now, drivers):
                 "detail": check["detail"],
             })
     return records
+
+
+def _pick_current_leg(driver_legs):
+    """The leg a driver is working on: a picked-up leg (priority 2), else an assigned one (priority 3)."""
+    for wanted_priority in (2, 3):
+        for leg in driver_legs:
+            if leg["priority"] == wanted_priority:
+                return leg
+    return None
+
+
+def _reading_for_json(position, now):
+    """A position with its time as text and its age in seconds. None stays None."""
+    if position is None:
+        return None
+    return {
+        "lat": position["lat"],
+        "lon": position["lon"],
+        "speed_mph": round(position["speed_mph"], 1),
+        "time": position["time"].isoformat(),
+        "age_seconds": round((now - position["time"]).total_seconds()),
+    }
+
+
+def to_snapshot(now, drivers, summary, legs):
+    """Everything known about each driver right now, in a form that saves as JSON."""
+    legs_by_driver = {}
+    for leg in legs:
+        if leg["driver_code"] not in legs_by_driver:
+            legs_by_driver[leg["driver_code"]] = []
+        legs_by_driver[leg["driver_code"]].append(leg)
+
+    driver_records = []
+    for driver_code, driver in drivers.items():
+        leg = _pick_current_leg(legs_by_driver.get(driver_code, []))
+        leg_record = None
+        if leg is not None:
+            leg_record = {
+                "leg_id": leg["leg_id"],
+                "priority": leg["priority"],
+                "order_and_container": leg["order_and_container"],
+                "pickup_code": leg["pickup_code"],
+                "delivery_code": leg["delivery_code"],
+            }
+
+        checks = {}
+        for check_name, check in driver["checks"].items():
+            checks[check_name] = {"verdict": check["verdict"], "detail": check["detail"]}
+
+        driver_records.append({
+            "driver_code": driver_code,
+            "device_id": driver["device_id"],
+            "leg": leg_record,
+            "geotab": _reading_for_json(driver["truck_position"], now),
+            "trinium": _reading_for_json(driver["mc2_tablet_position"], now),
+            "checks": checks,
+        })
+
+    return {
+        "checked_at": now.isoformat(),
+        "summary": summary,
+        "drivers": driver_records,
+    }
 
 
 def print_summary(summary):
