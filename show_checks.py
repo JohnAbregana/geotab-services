@@ -44,31 +44,42 @@ def build_driver_checks(now, links, truck_positions, mc2_tablet_positions):
     return drivers
 
 
+def _summarize_one_check(drivers, check_name):
+    """How many of these drivers got each verdict, and what percent of the compared ones agreed."""
+    counts = {}
+    for driver in drivers.values():
+        verdict = driver["checks"][check_name]["verdict"]
+        counts[verdict] = counts.get(verdict, 0) + 1
+
+    verdicts = {}
+    for verdict, count in counts.items():
+        verdicts[verdict] = {"count": count, "percent": round(100 * count / len(drivers), 1)}
+
+    compared = counts.get("agree", 0) + counts.get("differ", 0)
+    agree_percent = None
+    if compared > 0:
+        agree_percent = round(100 * counts.get("agree", 0) / compared, 1)
+
+    return {
+        "drivers": len(drivers),
+        "compared": compared,
+        "agree_percent_of_compared": agree_percent,
+        "verdicts": verdicts,
+    }
+
+
 def summarize_checks(drivers):
-    """For each check: how many drivers got each verdict, as a count and a percent of all drivers,
-    and what percent of the compared drivers agreed."""
+    """Each check's verdict counts and percents, for all drivers and again for only the drivers with a linked truck.
+    Not every Trinium driver has a Geotab truck, so the second set is the fair one for judging Geotab."""
+    drivers_with_truck = {}
+    for driver_code, driver in drivers.items():
+        if driver["device_id"] is not None:
+            drivers_with_truck[driver_code] = driver
+
     summary = {}
     for check_name in CHECKS:
-        counts = {}
-        for driver in drivers.values():
-            verdict = driver["checks"][check_name]["verdict"]
-            counts[verdict] = counts.get(verdict, 0) + 1
-
-        verdicts = {}
-        for verdict, count in counts.items():
-            verdicts[verdict] = {"count": count, "percent": round(100 * count / len(drivers), 1)}
-
-        compared = counts.get("agree", 0) + counts.get("differ", 0)
-        agree_percent = None
-        if compared > 0:
-            agree_percent = round(100 * counts.get("agree", 0) / compared, 1)
-
-        summary[check_name] = {
-            "drivers": len(drivers),
-            "compared": compared,
-            "agree_percent_of_compared": agree_percent,
-            "verdicts": verdicts,
-        }
+        summary[check_name] = _summarize_one_check(drivers, check_name)
+        summary[check_name]["with_truck"] = _summarize_one_check(drivers_with_truck, check_name)
     return summary
 
 
@@ -175,28 +186,27 @@ def save_records(records, day, folder=REPORTS_FOLDER):
             file.write(json.dumps(record) + "\n")
 
 
-def print_summary(summary):
-    """Print one line per verdict with each check's count and percent of all drivers, then the agreement rate."""
-    header = f"{'':<20}"
+def _print_summary_table(title, summary):
+    header = f"{title:<24}"
     for check_name in summary:
         header += f"{check_name.upper():<18}"
     print(header)
 
     for verdict in VERDICTS:
-        line = f"{verdict:<20}"
+        line = f"{verdict:<24}"
         for check in summary.values():
             entry = check["verdicts"].get(verdict, {"count": 0, "percent": 0.0})
             cell = f"{entry['count']} ({entry['percent']}%)"
             line += f"{cell:<18}"
         print(line)
 
-    line = f"{'compared':<20}"
+    line = f"{'compared':<24}"
     for check in summary.values():
         cell = f"{check['compared']} of {check['drivers']}"
         line += f"{cell:<18}"
     print(line)
 
-    line = f"{'agreed, of compared':<20}"
+    line = f"{'agreed, of compared':<24}"
     for check in summary.values():
         if check["agree_percent_of_compared"] is None:
             cell = "-"
@@ -204,6 +214,17 @@ def print_summary(summary):
             cell = f"{check['agree_percent_of_compared']}%"
         line += f"{cell:<18}"
     print(line)
+
+
+def print_summary(summary):
+    """Print each check's verdict counts and percents twice: for all drivers, then for drivers with a linked truck."""
+    _print_summary_table("ALL DRIVERS", summary)
+
+    with_truck = {}
+    for check_name, check in summary.items():
+        with_truck[check_name] = check["with_truck"]
+    print()
+    _print_summary_table("DRIVERS WITH A TRUCK", with_truck)
 
 
 def print_checks(drivers):

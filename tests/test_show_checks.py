@@ -75,6 +75,24 @@ class TestSummarizeChecks(unittest.TestCase):
         summary = summarize_checks(build_driver_checks(NOW, {}, {}, {"NO_TRUCK": position(1)}))
         self.assertIsNone(summary["position"]["agree_percent_of_compared"])
 
+    def test_drivers_with_a_truck_are_also_summarized_on_their_own(self):
+        links = {"DRIVER1": "truck_1", "DRIVER2": "truck_2"}
+        truck_positions = {"truck_1": position(1), "truck_2": position(1)}
+        mc2_tablet_positions = {"DRIVER1": position(1), "DRIVER3": position(1), "DRIVER4": position(1)}
+        drivers = build_driver_checks(NOW, links, truck_positions, mc2_tablet_positions)
+        with_truck = summarize_checks(drivers)["position"]["with_truck"]
+        self.assertEqual(with_truck["drivers"], 2)
+        self.assertEqual(with_truck["verdicts"]["agree"], {"count": 1, "percent": 50.0})
+        self.assertEqual(with_truck["verdicts"]["geotab only"], {"count": 1, "percent": 50.0})
+        self.assertNotIn("trinium only", with_truck["verdicts"])
+
+    def test_no_drivers_with_a_truck_gives_an_empty_summary(self):
+        drivers = build_driver_checks(NOW, {}, {}, {"DRIVER1": position(1)})
+        with_truck = summarize_checks(drivers)["position"]["with_truck"]
+        self.assertEqual(with_truck["drivers"], 0)
+        self.assertEqual(with_truck["verdicts"], {})
+        self.assertIsNone(with_truck["agree_percent_of_compared"])
+
 
 class TestToRecords(unittest.TestCase):
 
